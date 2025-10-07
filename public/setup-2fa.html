@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Setup 2FA - Microsoft Authenticator Login</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        
+        .header h1 {
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        .step {
+            display: none;
+        }
+        
+        .step.active {
+            display: block;
+        }
+        
+        .qr-section {
+            text-align: center;
+            margin: 2rem 0;
+        }
+        
+        .qr-code {
+            max-width: 250px;
+            margin: 1rem auto;
+            padding: 1rem;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+        }
+        
+        .qr-code img {
+            width: 100%;
+            height: auto;
+        }
+        
+        .manual-entry {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 5px;
+            margin: 1rem 0;
+        }
+        
+        .manual-entry h4 {
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+        
+        .secret-key {
+            font-family: monospace;
+            background: white;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            word-break: break-all;
+            font-size: 0.9rem;
+        }
+        
+        .instructions {
+            background: #e3f2fd;
+            padding: 1rem;
+            border-radius: 5px;
+            margin: 1rem 0;
+        }
+        
+        .instructions h4 {
+            color: #1976d2;
+            margin-bottom: 0.5rem;
+        }
+        
+        .instructions ol {
+            padding-left: 1.25rem;
+        }
+        
+        .instructions li {
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: #333;
+        }
+        
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        .form-group input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .totp-input {
+            text-align: center;
+            font-size: 1.5rem;
+            letter-spacing: 0.5rem;
+            font-family: monospace;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 0.75rem;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            margin-bottom: 0.5rem;
+        }
+        
+        .btn:hover {
+            background: #5a6fd8;
+        }
+        
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+        
+        .message {
+            padding: 0.75rem;
+            border-radius: 5px;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 2rem;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Setup Two-Factor Authentication</h1>
+            <p>Secure your account with Microsoft Authenticator</p>
+        </div>
+        
+        <div id="message" class="message"></div>
+        
+        <!-- Loading Step -->
+        <div id="loadingStep" class="step active">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Generating QR code...</p>
+            </div>
+        </div>
+        
+        <!-- QR Code Step -->
+        <div id="qrStep" class="step">
+            <div class="instructions">
+                <h4>📱 Setup Instructions:</h4>
+                <ol>
+                    <li>Open the <strong>Microsoft Authenticator</strong> app on your phone</li>
+                    <li>Tap the <strong>+</strong> button to add a new account</li>
+                    <li>Select <strong>"Other account"</strong> or <strong>"Work or school account"</strong></li>
+                    <li>Scan the QR code below with your phone</li>
+                    <li>Enter the 6-digit code from the app to verify setup</li>
+                </ol>
+            </div>
+            
+            <div class="qr-section">
+                <div class="qr-code">
+                    <img id="qrCodeImage" src="" alt="QR Code">
+                </div>
+            </div>
+            
+            <div class="manual-entry">
+                <h4>Manual Entry (if QR scan doesn't work):</h4>
+                <p style="margin-bottom: 0.5rem; font-size: 0.9rem;">Enter this key manually in Microsoft Authenticator:</p>
+                <div class="secret-key" id="secretKey"></div>
+            </div>
+            
+            <button class="btn" id="continueBtn">Continue to Verification</button>
+        </div>
+        
+        <!-- Verification Step -->
+        <div id="verifyStep" class="step">
+            <div class="instructions">
+                <h4>✅ Verify Setup:</h4>
+                <ol>
+                    <li>Check Microsoft Authenticator app on your phone</li>
+                    <li>Find the 6-digit code for this account</li>
+                    <li>Enter the code below to complete setup</li>
+                </ol>
+            </div>
+            
+            <form id="verifyForm">
+                <div class="form-group">
+                    <label for="verifyCode">Enter 6-digit code from Microsoft Authenticator:</label>
+                    <input type="text" id="verifyCode" name="verifyCode" class="totp-input" 
+                           maxlength="6" pattern="[0-9]{6}" placeholder="000000" required>
+                </div>
+                
+                <button type="submit" class="btn" id="verifyBtn">Complete Setup</button>
+            </form>
+            
+            <button class="btn btn-secondary" id="backBtn">← Back to QR Code</button>
+        </div>
+        
+        <!-- Success Step -->
+        <div id="successStep" class="step">
+            <div style="text-align: center; padding: 2rem;">
+                <h2 style="color: #28a745; margin-bottom: 1rem;">🎉 Setup Complete!</h2>
+                <p style="margin-bottom: 2rem;">Two-factor authentication has been successfully enabled for your account.</p>
+                <p style="margin-bottom: 2rem; font-size: 0.9rem; color: #666;">
+                    From now on, you'll need to enter a code from Microsoft Authenticator app when logging in.
+                </p>
+                <button class="btn" id="goToDashboard">Continue to Dashboard</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let secretData = null;
+        
+        // Initialize the setup process
+        window.addEventListener('load', async () => {
+            await generateSecret();
+        });
+        
+        async function generateSecret() {
+            try {
+                const response = await fetch('/api/generate-secret', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    secretData = data;
+                    document.getElementById('qrCodeImage').src = data.qrCode;
+                    document.getElementById('secretKey').textContent = data.secret;
+                    showStep('qrStep');
+                } else {
+                    showMessage(data.error || 'Failed to generate secret', 'error');
+                    // Redirect to login if unauthorized
+                    if (response.status === 401) {
+                        setTimeout(() => {
+                            window.location.href = '/login';
+                        }, 2000);
+                    }
+                }
+            } catch (error) {
+                showMessage('Network error. Please try again.', 'error');
+            }
+        }
+        
+        document.getElementById('continueBtn').addEventListener('click', () => {
+            showStep('verifyStep');
+        });
+        
+        document.getElementById('backBtn').addEventListener('click', () => {
+            showStep('qrStep');
+            document.getElementById('verifyCode').value = '';
+            document.getElementById('message').style.display = 'none';
+        });
+        
+        document.getElementById('verifyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const verifyCode = document.getElementById('verifyCode').value;
+            const verifyBtn = document.getElementById('verifyBtn');
+            
+            // Clear previous messages
+            document.getElementById('message').style.display = 'none';
+            
+            // Validate code format
+            if (!/^\d{6}$/.test(verifyCode)) {
+                showMessage('Please enter a valid 6-digit code', 'error');
+                return;
+            }
+            
+            // Disable button and show loading
+            verifyBtn.disabled = true;
+            verifyBtn.textContent = 'Verifying...';
+            
+            try {
+                const response = await fetch('/api/verify-setup', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ token: verifyCode })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showStep('successStep');
+                } else {
+                    showMessage(data.error || 'Invalid code. Please try again.', 'error');
+                    document.getElementById('verifyCode').value = '';
+                }
+            } catch (error) {
+                showMessage('Network error. Please try again.', 'error');
+            } finally {
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = 'Complete Setup';
+            }
+        });
+        
+        document.getElementById('goToDashboard').addEventListener('click', () => {
+            window.location.href = '/';
+        });
+        
+        function showStep(stepId) {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById(stepId).classList.add('active');
+        }
+        
+        function showMessage(text, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = text;
+            messageDiv.className = `message ${type}`;
+            messageDiv.style.display = 'block';
+        }
+        
+        // Auto-format verification code input
+        document.getElementById('verifyCode').addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/\D/g, '');
+        });
+    </script>
+</body>
+</html>
